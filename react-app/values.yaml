@@ -1,0 +1,85 @@
+replicaCount: 4
+
+namespace: "react-app"  # Optional. If empty, uses Argo CD's default namespace logic.
+
+image:
+  repository: tamil17/argocd-reactapp
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# fullnameOverride: "custom-app-name"
+
+# command: ["/app"]
+# args: ["--port=8080"]
+
+service:
+  enabled: true
+  type: NodePort  # Options: ClusterIP, NodePort, LoadBalancer
+  port: 80
+  nodePort: 32005   # Only if type is NodePort
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: app.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# env:
+#   - name: ENV_VAR
+#     value: "value"
+
+configmap:
+  enabled: false
+  data:
+    config.json: |
+      {
+        "debug": true
+      }
+
+secret:
+  enabled: false
+  data:
+    SECRET_KEY: "base64encodedvalue"
+
+pvc:
+  enabled: false
+  storageClassName: "standard"
+  accessModes: ["ReadWriteOnce"]
+  size: 1Gi
+
+# resources:
+#   limits:
+#     cpu: 500m
+#     memory: 512Mi
+#   requests:
+#     cpu: 250m
+#     memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+hpa:
+  enabled: false
+  minReplicas: 3
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+livenessProbe:
+  httpGet:
+    path: /
+    port: 80
+  initialDelaySeconds: 10
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: 80
+  initialDelaySeconds: 5
+  periodSeconds: 5
