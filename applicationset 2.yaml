@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: helm-apps
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        # This is your Git repo that contains both the chart and values
+        repoURL: https://github.com/gtamilvanan17/kubernetes-projects.git
+        revision: master
+
+        # Scan every folder inside application-values/ (e.g. app1/, app2/)
+        directories:
+          - path: application-values/*
+  template:
+    metadata:
+      # Application name is the folder name (e.g. app1, app2)
+      name: '{{path.basename}}'
+    spec:
+      project: default
+      source:
+        # Chart source is fixed to the helm-chart directory
+        repoURL: https://github.com/gtamilvanan17/kubernetes-projects.git
+        targetRevision: master
+        path: helm-chart
+        helm:
+          # Pull values from corresponding folder in application-values/
+          valueFiles:
+            - ../application-values/{{path.basename}}/values.yaml
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{path.basename}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
