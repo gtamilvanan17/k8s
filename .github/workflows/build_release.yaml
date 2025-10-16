@@ -1,0 +1,90 @@
+name: 📦⬆️ Build and Release 
+
+on:
+  workflow_dispatch:
+    inputs:
+      app-name:
+        description: '📁 Enter application name'
+        required: true
+        default: ''
+        type: string
+      output_dir:
+        description: '🛑 Choose output directory'
+        required: true
+        default: 'dist'
+        type: choice
+        options:
+          - 'dist'
+          - 'build'
+
+jobs:
+  BUILD_AND_RELEASE:
+    name: 🎯🚀 Building ➡️ ${{ github.event.inputs.app-name }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ github.event.inputs.app-name }}/
+
+    env:
+      DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_TOKEN }}
+      DOCKER_IMAGE_NAME: ${{ github.event.inputs.app-name }}
+      DOCKER_TAG: ${{ github.run_number }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v1
+
+      - name: Login to Docker Hub
+        run: echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USERNAME}" --password-stdin
+
+      - name: Building ${{ github.event.inputs.app-name }} Docker image
+        run: docker build -t "${DOCKER_USERNAME}"/"k8s-${DOCKER_IMAGE_NAME}":${DOCKER_TAG} .
+       
+      - name: Pushing ${{ github.event.inputs.app-name }} Docker image to Docker Hub
+        run: docker push "${DOCKER_USERNAME}"/"k8s-${DOCKER_IMAGE_NAME}":${DOCKER_TAG}
+
+      - name: Listing images and Containers.
+        run: docker images && docker rmi -f "k8s-${DOCKER_IMAGE_NAME}":${DOCKER_TAG}
+
+      - name: Docker Logout
+        run: docker logout
+  
+  UPDATE_VALUES:
+    name: 📥 Updating Helm Values for ArgoCD
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ github.event.inputs.app-name }}/
+
+    env:
+      GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+      GIT_USERNAME: ${{ secrets.GIT_USERNAME }}
+
+    needs: BUILD_AND_RELEASE
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v2
+        with:
+          ref: deployments
+
+      - name: Commit and Push Changes to application-values Repository
+        run: |
+          sed -i "s/tag:.*/tag: $DOCKER_TAG/" values.yaml
+          git config user.name $GIT_USERNAME
+          git config user.email $GIT_EMAIL
+          git commit -am "[Github Actions] Updated ${{ github.event.inputs.app-name }} image tag to ${{ github.run_number }}"
+          git push origin master
+  
+  ClEANUP:
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [BUILD_AND_RELEASE, UPDATE_VALUES]   # depends on all jobs
+    steps:
+      - name: Cleanup workspace
+        run: |
+          echo "Cleaning up after workflow..."
+          sudo rm -rf "$GITHUB_WORKSPACE"/*

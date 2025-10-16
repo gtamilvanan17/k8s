@@ -1,0 +1,28 @@
+replicaCount: 5
+
+image:
+  repository: tamil17/argocd-swiggy
+  pullPolicy: IfNotPresent
+  tag: 1
+
+service:
+  type: NodePort
+  port: 80
+  nodePort: 32503
+
+ingress:
+  enabled: false
+
+resources: {}
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+serviceAccount:
+  enabled: false
+
+autoscaling:
+  enabled: false

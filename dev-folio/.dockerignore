@@ -1,0 +1,15 @@
+# dependencies
+node_modules
+npm-debug.log
+yarn-error.log
+
+# build output
+dist
+
+# env files
+.env
+.env.* 
+
+# misc
+.DS_Store
+.git
